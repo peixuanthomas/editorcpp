@@ -117,10 +117,10 @@ static bool ensureDirectoryExists(const std::string& dirPath) {
 static std::string normalizePath(const std::string& input) {
     std::string path = unifySlashes(input);
     while (!path.empty() && path.front() == '/') path = path.substr(1);
-    if (path.size() >= 5 && path.substr(0, 5) == "file/") {
+    if (path.size() >= 2 && path.substr(0, 2) == "~/") {
         return path;
     }
-    return "file/" + path;
+    return "~/" + path;
 }
 
 // ---- End of path utilities ----
@@ -516,6 +516,7 @@ private:
 
     std::string pendingFilename;
     PromptType previousPromptType = PROMPT_NONE;
+    int ctrlXPressCount = 0;
 
     std::chrono::steady_clock::time_point startTime;
 
@@ -1102,6 +1103,7 @@ public:
      * Process input in normal editing mode
      */
     void processNormalInput(int ch) {
+        if (ch != KEY_CTRL_X) ctrlXPressCount = 0;
         switch (ch) {
             case KEY_CTRL_X:  promptExit();      break;
             case KEY_CTRL_O:  promptSave();      break;
@@ -1274,10 +1276,13 @@ public:
      */
     void promptExit() {
         if (buffer.modified) {
-            previousPromptType = PROMPT_NONE;
-            mode = MODE_PROMPT;
-            promptType = PROMPT_EXIT_UNSAVED;
-            promptInput = "";
+            ctrlXPressCount++;
+            if (ctrlXPressCount >= 3) {
+                running = false;
+            } else {
+                int remaining = 3 - ctrlXPressCount;
+                statusMessage = "File not saved! Press Ctrl+X " + std::to_string(remaining) + " more times to exit without saving";
+            }
         } else {
             running = false;
         }
